@@ -11,4 +11,6 @@
 | [05-milestones.md](05-milestones.md) | M1/M2/M3 里程碑、验收标准、当前状态 |
 | [06-environment-log.md](06-environment-log.md) | 本机操作留痕：junction 清单、仓库提交历史、待办事项 |
 
+**开发主线的四件套在 [`../spec/`](../spec/)（spec.md / plan.md / task.md / checklist.md）**——日常开发以 spec/ 为准，本目录是调研与决策的完整留痕。
+
 阅读顺序即上表顺序：先看事实（01），再看决策（02、03），最后看落地（04、05、06）。
