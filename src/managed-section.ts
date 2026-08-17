@@ -1,4 +1,5 @@
-﻿import yaml from 'yaml'
+import yaml from 'yaml'
+import type { ScalarTag } from 'yaml'
 import type { McpRow } from './translate.js'
 
 const BEGIN = '# ── managed by dsh-import-agents — DO NOT EDIT BETWEEN MARKERS ──'
@@ -9,15 +10,18 @@ function isJsExpr(data: unknown): data is { __jsExpr: string } {
 }
 
 /** The `!!js` scalar dialect shared with the harness patch format. */
-const JsExpr = new yaml.Type('tag:yaml.org,2002:js', {
-  kind: 'scalar',
-  resolve: (data: unknown) => typeof data === 'string',
-  construct: (data: string) => ({ __jsExpr: data }),
-  predicate: isJsExpr,
-  represent: (data: { __jsExpr: string }) => data.__jsExpr,
-})
+const JsExpr: ScalarTag = {
+  tag: 'tag:yaml.org,2002:js',
+  resolve(value: string): unknown {
+    return { __jsExpr: value }
+  },
+  identify: isJsExpr,
+  stringify(item): string {
+    return (item.value as { __jsExpr: string }).__jsExpr
+  },
+}
 
-const schema = yaml.JSON_SCHEMA.extend(JsExpr)
+const schema = new yaml.Schema({ schema: 'json', customTags: [JsExpr] })
 
 /** Serialize rows as one `- insert:` patch entry in the harness YAML dialect. */
 export function renderSection(rows: McpRow[]): string {

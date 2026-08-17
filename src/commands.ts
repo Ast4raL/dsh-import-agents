@@ -1,4 +1,4 @@
-﻿import { homedir } from 'node:os'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
@@ -46,8 +46,9 @@ async function preview(claudePath: string, patchPath: string): Promise<CommandRe
   const { rows, failures, notes } = translateAll(settings.mcpServers)
   const lines: string[] = [`Found ${Object.keys(settings.mcpServers).length} MCP server(s) in ${claudePath}`, '']
   for (const row of rows) {
-    const target = row.config.url ?? row.config.command ?? ''
-    lines.push(`✓ ${row.config.serverName} → ${row.config.transport} ${target}`)
+    const cfg = row.config as Record<string, string | undefined>
+    const target = cfg.url ?? cfg.command ?? ''
+    lines.push(`✓ ${cfg.serverName} → ${cfg.transport} ${target}`)
   }
   for (const failure of failures) lines.push(`✗ ${failure.key}: ${failure.reason}`)
   for (const note of notes) lines.push(`  ⚠ ${note.key}: ${note.text}`)
@@ -77,7 +78,7 @@ async function apply(claudePath: string, patchPath: string, selection: string[])
   const next = applyManagedSection(content, renderSection(chosen))
   assertParses(next)
   await writeFile(patchPath, next, 'utf8')
-  const names = chosen.map((row) => row.config.serverName).join(', ')
+  const names = chosen.map((row) => row.config.serverName as string).join(', ')
   const skipped = failures.length > 0 ? `\nSkipped (unsupported): ${failures.map((f) => f.key).join(', ')}` : ''
   return { kind: 'success', text: `Wrote ${chosen.length} row(s) — ${names} — into ${patchPath}. HMR hot-reloads the profile without a restart.${skipped}` }
 }
