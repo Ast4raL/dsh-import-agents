@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { readFile, writeFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import type { CommandResult } from '@deepseek-ai/dsh-commands'
+import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { Config } from './index.js'
 import { readClaudeGlobalSettings } from './sources/claude.js'
 import { translateAll } from './translate.js'
@@ -23,17 +24,27 @@ export function registerCommands(ctx: Context, config: Config): void {
     input: { hint: 'preview | apply all | apply <name…> | skills' },
     handler: async (invocation) => {
       const [sub, ...rest] = invocation.rawInput.trim().split(/\s+/).filter(Boolean)
+      let result: CommandResult
       switch (sub) {
         case undefined:
         case 'preview':
-          return preview(claudePath, patchPath)
+          result = await preview(claudePath, patchPath)
+          break
         case 'apply':
-          return apply(claudePath, patchPath, rest)
+          result = await apply(claudePath, patchPath, rest)
+          break
         case 'skills':
-          return { kind: 'success', text: 'skills import ships in M2 (junction sync between ~/.claude/skills and ~/.dsh/skills).' }
+          result = { kind: 'success', text: 'skills import ships in M2 (junction sync between ~/.claude/skills and ~/.dsh/skills).' }
+          break
         default:
-          return { kind: 'error', text: `unknown subcommand "${sub}" — try /import-agents preview` }
+          result = { kind: 'error', text: `unknown subcommand "${sub}" — try /import-agents preview` }
       }
+      // Inject the result into the conversation so the user sees it as a visible message
+      invocation.agent.followup(createUserMessage({
+        content: [{ type: 'text', text: result.text ?? '' }],
+        source: { kind: 'plugin', plugin: 'dsh-import-agents' },
+      }))
+      return { kind: result.kind, text: result.kind === 'success' ? 'Done.' : 'Error.' }
     },
   })
 }
