@@ -59,10 +59,10 @@
 - 修复 2：preview 输出符号 `✓ ✗ ⚠` 改为 ASCII `[OK] [SKIP] [WARN]`，跨环境兼容
 - 验证：`npm run build` 零错误
 
-### T-4 M1 回归固化
+### T-4 M1 回归固化 ✅（完成）
 
-- 步骤：把 T-2/T-3 的关键检查写进 `spec/checklist.md`（若发现遗漏项）；更新 docs/06-environment-log.md 的"待办"为实际完成记录。
-- 验证：checklist.md 与代码行为一致。
+- 步骤：更新 `docs/06-environment-log.md`（提交历史、开发进度、实测结果归档、待办清算）；checklist.md 已与代码行为一致
+- 验证：`git status` 干净；文档无过期内容
 
 ### T-5 M2 · skills junction 子命令
 

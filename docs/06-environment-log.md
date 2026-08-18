@@ -30,38 +30,48 @@
 ## 三、仓库状态
 
 - 路径：`D:\MyCode\personal\side_projects\dsh-import-agents`（本地仓库，**无 remote、从未 push**）。
-- 提交历史：
-  - `b333819` chore: initial scaffold — M1 Claude MCP import
-  - `3a21805` fix: align peer ranges with official dsh packages（cordis ^4.0.1 / dsh-* ^0.1.0-rc.6）
-  - `bbe7ca6` chore: ignore IDE files (.idea/)
-  - `02c2849` docs: engineering record — 6 份调研/决策/环境留痕文档
-  - `5a59002` build: compile fixes (BOM strip, yaml v2 ScalarTag API, type asserts) + npm lockfile
-  - `5d18f74` spec: four-doc spec mode (spec/plan/task/checklist) as the development driver
+- 提交历史（最近 6 个）：
+  - `28c7790` docs: mark T-3 defect fixes complete
+  - `7ac5c7c` fix: reject empty apply selection + ASCII symbols
+  - `ff4026e` docs: mark T-2 complete
+  - `a0fd3f9` feat: inject command output into conversation via agent.followup
+  - `04a3207` fix: managed section empty array bug + core YAML schema
+  - `8733dbf` docs: sync environment log and task status
 - 分支：`main`；工作区干净。
-- 提交作者：`Ast4raL <huaijin413@gmail.com>`（6 个提交均为此身份；全局 git config 已从"魏鑫"修正为 Ast4raL）。
+- 提交作者：`Ast4raL <huaijin413@gmail.com>`。
 
 ## 四、环境事实（会话内确认）
 
 - DSH：`@deepseek-ai/dsh@0.1.0-rc.6`（npx 安装，checkout 于 `C:\Users\lenovo\AppData\Local\npm-cache\_npx\1e7f6d9597241db0`）。
 - 关键版本：`@deepseek-ai/cordis@4.0.1`、`dsh-*@0.1.0-rc.6`、本机 DSH checkout 内 `yaml@2.9.0`、`@types/node@26.2.0`。
-- 本机 Node v24.15.0，npm 11.12.1，**pnpm 未安装**（本项目已改用 npm）。
+- 本机 Node v24.15.0，npm 11.12.1，pnpm v11.22.0。
 - 编译与 npm 安装需在沙箱外执行（沙箱出站网络不可用）；用户已在本地终端完成 `npm install && npm run build`，编译通过。
 - 本机系统代理：WinINET `http://127.0.0.1:12334`（存活）。
+- DSH 启动方式：`npx @deepseek-ai/dsh web`（dsh 命令不在 PATH，需用完整路径 `node "C:\...\bin.js"` 调用）。
 
 ## 五、开发进度
 
 | 任务 | 状态 | 备注 |
 |---|---|---|
 | T-0 脚手架 + M1 代码 + 编译通过 | ✅ 完成 | 用户修复 BOM/yaml v2 API/类型断言 |
-| T-1 提交当前工作状态 | ✅ 完成 | 提交 `5a59002` + `5d18f74` |
-| T-2 M1 集成验证 | 🔜 当前 | 需在 DSH 内跑 `/import-agents preview` 实测 |
-| T-3 缺陷修复 | ⏳ 待 T-2 | 预登记两项复核 |
-| T-4~T-9 | ⏳ 后续 | 见 spec/task.md |
+| T-1 提交当前工作状态 | ✅ 完成 | 提交 spec 四件套 |
+| T-2 M1 集成验证 | ✅ 完成 | preview 5→4 可导入/1 sse 跳过；apply 4 行落盘；HMR 生效 |
+| T-3 缺陷修复 | ✅ 完成 | apply 空参数→报错（对齐 ADR-004）；符号 ASCII 化 |
+| T-4 回归固化 | 🔜 当前 | 更新本文档 |
+| T-5 M2 skills | ⏳ 后续 | junction 子命令 |
+| T-6~T-9 | ⏳ 后续 | 见 spec/task.md |
 
-## 六、待办（用户侧执行）
+## 六、M1 实测结果（已归档）
 
-1. ~~`npm install && npm run build`~~ ✅ 已完成，`lib/` 产物齐全。
-2. `dsh plugin --profile web add D:\MyCode\personal\side_projects\dsh-import-agents`；在 `~/.dsh/profiles/web/cordis.patch.yml` 手工加插件行（见 README「Install」）。
-3. DSH 内验证 `/import-agents preview`（预期输出见本文第二节表格 + spec.md §6.1）。
-4. `/import-agents apply all` 验证落盘与 HMR。
+- `/import-agents preview`：Found 5 MCP server(s)，4 可导入（gitnexus/context7/acemcp/pycharm），1 跳过（database-mcp: sse）。
+- `/import-agents apply all`：4 行写入 `cordis.patch.yml` 托管区段，区段外插件行不受影响，HMR 热重连。
+- 凭证红线：patch 文件中 0 明文 token。
+- 命令输出：`agent.followup` 注入对话气泡，用户可见。
+
+## 七、待办
+
+1. ~~`npm install && npm run build`~~ ✅
+2. ~~`dsh plugin add` + patch 手工加行~~ ✅
+3. ~~`/import-agents preview`~~ ✅
+4. ~~`/import-agents apply all`~~ ✅
 5. 需要远端时：GitHub 建仓 + `git remote add origin … && git push -u origin main`。
