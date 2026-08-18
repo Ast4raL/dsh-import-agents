@@ -21,7 +21,7 @@ const JsExpr: ScalarTag = {
   },
 }
 
-const schema = new yaml.Schema({ schema: 'json', customTags: [JsExpr] })
+const schema = new yaml.Schema({ customTags: [JsExpr] })
 
 /** Serialize rows as one `- insert:` patch entry in the harness YAML dialect. */
 export function renderSection(rows: McpRow[]): string {
@@ -37,8 +37,16 @@ export function applyManagedSection(content: string, section: string): string {
     const after = content.slice(endIndex + END.length).replace(/^\r?\n/, '')
     return `${before}${BEGIN}\n${section.trimEnd()}\n${END}\n${after}`.trimEnd() + '\n'
   }
-  const base = content.trimEnd()
-  return `${base}\n\n${BEGIN}\n${section.trimEnd()}\n${END}\n`
+  // The patch file is a top-level YAML sequence. Its empty state is `[]`;
+  // replace that with our block so the block becomes the sequence element
+  // instead of being appended *after* the array (which would be two top-level
+  // documents and fail to parse).
+  const emptyArray = /\[\]\s*$/
+  if (emptyArray.test(content)) {
+    return `${content.replace(emptyArray, '')}${BEGIN}\n${section.trimEnd()}\n${END}\n`
+  }
+  // Otherwise append the managed block after existing entries.
+  return `${content.trimEnd()}\n\n${BEGIN}\n${section.trimEnd()}\n${END}\n`
 }
 
 /** Validate that the full file still parses after the edit. */
