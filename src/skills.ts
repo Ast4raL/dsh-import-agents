@@ -21,7 +21,7 @@ export async function listSkills(root: string): Promise<string[]> {
   try {
     const entries = await readdir(root, { withFileTypes: true })
     return entries
-      .filter((e) => e.isDirectory() && !SKIP_NAMES.has(e.name))
+      .filter((e) => (e.isDirectory() || e.isSymbolicLink()) && !SKIP_NAMES.has(e.name))
       .map((e) => e.name)
       .sort()
   } catch (error) {
