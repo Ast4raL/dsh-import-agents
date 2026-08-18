@@ -5,7 +5,8 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { CommandResult } from '@deepseek-ai/dsh-commands'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { Config } from './index.js'
-import { readClaudeGlobalSettings } from './sources/claude.js'
+import { findProjectMcpJson, readClaudeGlobalSettings, readProjectMcpSettings } from './sources/claude.js'
+import type { ClaudeMcpServer } from './sources/claude.js'
 import { translateAll } from './translate.js'
 import { applyManagedSection, assertParses, renderSection } from './managed-section.js'
 import { countJunctions, createJunction, copySkill, defaultClaudeSkillsPath, defaultDshSkillsPath, diffSkills, importSkill, listSkills, skillsTargetPath } from './skills.js'
@@ -53,17 +54,33 @@ export function registerCommands(ctx: Context, config: Config): void {
   })
 }
 
+/** Merge global and project MCP servers. Project overrides global for same name. */
+function mergeMcpServers(
+  global: Record<string, ClaudeMcpServer> | undefined,
+  project: Record<string, ClaudeMcpServer> | undefined,
+): { servers: Record<string, ClaudeMcpServer>; sources: Map<string, 'global' | 'project'> } {
+  const servers: Record<string, ClaudeMcpServer> = {}
+  const sources = new Map<string, 'global' | 'project'>()
+  if (global) for (const [key, val] of Object.entries(global)) { servers[key] = val; sources.set(key, 'global') }
+  if (project) for (const [key, val] of Object.entries(project)) { servers[key] = val; sources.set(key, 'project') }
+  return { servers, sources }
+}
+
 async function preview(claudePath: string, patchPath: string): Promise<CommandResult> {
-  const settings = await readClaudeGlobalSettings(claudePath)
-  if (!settings?.mcpServers || Object.keys(settings.mcpServers).length === 0) {
-    return { kind: 'success', text: `No MCP servers found in ${claudePath}` }
+  const global = await readClaudeGlobalSettings(claudePath)
+  const project = await readProjectMcpSettings()
+  const { servers, sources } = mergeMcpServers(global?.mcpServers, project?.mcpServers)
+  const total = Object.keys(servers).length
+  if (total === 0) {
+    return { kind: 'success', text: `No MCP servers found in ${claudePath} or project .mcp.json` }
   }
-  const { rows, failures, notes } = translateAll(settings.mcpServers)
-  const lines: string[] = [`Found ${Object.keys(settings.mcpServers).length} MCP server(s) in ${claudePath}`, '']
+  const { rows, failures, notes } = translateAll(servers)
+  const lines: string[] = [`Found ${total} MCP server(s) (${claudePath}${project ? ' + ' + findProjectMcpJson() : ''})`, '']
   for (const row of rows) {
     const cfg = row.config as Record<string, string | undefined>
+    const src = sources.get(cfg.serverName ?? '') ?? 'global'
     const target = cfg.url ?? cfg.command ?? ''
-    lines.push(`[OK] ${cfg.serverName} → ${cfg.transport} ${target}`)
+    lines.push(`[${src === 'project' ? 'PROJ' : 'OK'}] ${cfg.serverName} → ${cfg.transport} ${target}  [${src}]`)
   }
   for (const failure of failures) lines.push(`[SKIP] ${failure.key}: ${failure.reason}`)
   for (const note of notes) lines.push(`  [WARN] ${note.key}: ${note.text}`)
@@ -73,11 +90,13 @@ async function preview(claudePath: string, patchPath: string): Promise<CommandRe
 }
 
 async function apply(claudePath: string, patchPath: string, selection: string[]): Promise<CommandResult> {
-  const settings = await readClaudeGlobalSettings(claudePath)
-  if (!settings?.mcpServers || Object.keys(settings.mcpServers).length === 0) {
-    return { kind: 'error', text: `No MCP servers found in ${claudePath}` }
+  const global = await readClaudeGlobalSettings(claudePath)
+  const project = await readProjectMcpSettings()
+  const { servers } = mergeMcpServers(global?.mcpServers, project?.mcpServers)
+  if (Object.keys(servers).length === 0) {
+    return { kind: 'error', text: `No MCP servers found in ${claudePath} or project .mcp.json` }
   }
-  const { rows, failures } = translateAll(settings.mcpServers)
+  const { rows, failures } = translateAll(servers)
   if (selection.length === 0) {
     return { kind: 'error', text: 'Specify "all" or one or more server names — use /import-agents preview first to see what is available.' }
   }
