@@ -1,18 +1,20 @@
-﻿# dsh-import-agents
+# dsh-import-agents
 
 Import MCP servers and skills configured in other agent CLIs (starting with Claude Code) into a DeepSeek Harness (DSH) profile.
 
 ## What it does (v0.1)
 
-- `/import-agents preview` — scans `~/.claude.json` and lists every MCP server as a ready-to-apply `dsh-mcp-client` row, with warnings for unsupported transports (sse) and name collisions.
-- `/import-agents apply all|<name…>` — writes the selected rows into the profile's `cordis.patch.yml` inside a managed section (`# ── managed by dsh-import-agents ──`). Everything outside that section is never touched. DSH hot-reloads the patch; each imported server connects through `@deepseek-ai/dsh-mcp-client`.
+- `/import-agents preview` — scans `~/.claude.json` (global) and `<project>/.mcp.json` (project-level, if present), merges them (project overrides global), and lists every MCP server with source annotation.
+- `/import-agents apply all|<name…>` — writes the selected rows into the profile's `cordis.patch.yml` inside a managed section. Everything outside that section is never touched. DSH hot-reloads the patch.
+- `/import-agents skills` — previews the diff between `~/.claude/skills` and `~/.dsh/skills`. Supports `--scope global|project` and `--method junction|copy` for flexible import.
+- `/import-agents skills apply` — creates junctions (or copies) for missing skills, with `--skip` and `--only` for fine-grained control.
 
 ## What it deliberately does not do
 
 - Does not import SSE MCP servers (dsh-mcp-client speaks stdio and streamable-http only).
-- Does not copy credential values into config files — secret-looking env values and headers become `process.env.*` references; set those variables yourself.
+- Does not copy credential values into config files — secret-looking env values and headers become `process.env.*` references.
 - Does not scan your whole disk — it reads the documented per-agent config paths only.
-- Skills import is planned (M2): junctions between `~/.claude/skills` and `~/.dsh/skills`.
+- Project-level `.mcp.json` servers are written to the same global profile patch (DSH does not yet have a per-project patch concept).
 
 ## Install
 
