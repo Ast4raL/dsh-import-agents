@@ -3,3 +3,6 @@ lib/
 *.tsbuildinfo
 .idea/
 .npm-cache/
+spec/
+docs/
+AGENTS.md
