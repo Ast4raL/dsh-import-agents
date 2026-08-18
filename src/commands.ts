@@ -59,10 +59,10 @@ async function preview(claudePath: string, patchPath: string): Promise<CommandRe
   for (const row of rows) {
     const cfg = row.config as Record<string, string | undefined>
     const target = cfg.url ?? cfg.command ?? ''
-    lines.push(`✓ ${cfg.serverName} → ${cfg.transport} ${target}`)
+    lines.push(`[OK] ${cfg.serverName} → ${cfg.transport} ${target}`)
   }
-  for (const failure of failures) lines.push(`✗ ${failure.key}: ${failure.reason}`)
-  for (const note of notes) lines.push(`  ⚠ ${note.key}: ${note.text}`)
+  for (const failure of failures) lines.push(`[SKIP] ${failure.key}: ${failure.reason}`)
+  for (const note of notes) lines.push(`  [WARN] ${note.key}: ${note.text}`)
   lines.push('', 'Apply with: /import-agents apply all — or name individual servers.')
   lines.push(`Rows are written to ${patchPath} inside a managed section; DSH hot-reloads it.`)
   return { kind: 'success', text: lines.join('\n') }
@@ -74,7 +74,10 @@ async function apply(claudePath: string, patchPath: string, selection: string[])
     return { kind: 'error', text: `No MCP servers found in ${claudePath}` }
   }
   const { rows, failures } = translateAll(settings.mcpServers)
-  const selectAll = selection.length === 0 || selection[0] === 'all'
+  if (selection.length === 0) {
+    return { kind: 'error', text: 'Specify "all" or one or more server names — use /import-agents preview first to see what is available.' }
+  }
+  const selectAll = selection[0] === 'all'
   const wanted = new Set(selection.filter((item) => item !== 'all'))
   const chosen = selectAll ? rows : rows.filter((row) => wanted.has(row.config.serverName as string))
   if (chosen.length === 0) {
