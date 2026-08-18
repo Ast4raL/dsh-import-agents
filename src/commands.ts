@@ -7,6 +7,7 @@ import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { Config } from './index.js'
 import { findProjectMcpJson, readClaudeGlobalSettings, readProjectMcpSettings } from './sources/claude.js'
 import type { ClaudeMcpServer } from './sources/claude.js'
+import { readCodexMcpServers } from './sources/codex.js'
 import { translateAll } from './translate.js'
 import { applyManagedSection, assertParses, renderSection } from './managed-section.js'
 import { countJunctions, createJunction, copySkill, defaultClaudeSkillsPath, defaultDshSkillsPath, diffSkills, importSkill, listSkills, skillsTargetPath } from './skills.js'
@@ -54,22 +55,27 @@ export function registerCommands(ctx: Context, config: Config): void {
   })
 }
 
-/** Merge global and project MCP servers. Project overrides global for same name. */
+type McpSource = 'global' | 'project' | 'codex'
+
+/** Merge global, project, and Codex MCP servers. Later sources override earlier ones for same name. */
 function mergeMcpServers(
   global: Record<string, ClaudeMcpServer> | undefined,
   project: Record<string, ClaudeMcpServer> | undefined,
-): { servers: Record<string, ClaudeMcpServer>; sources: Map<string, 'global' | 'project'> } {
+  codex: Record<string, ClaudeMcpServer> | undefined,
+): { servers: Record<string, ClaudeMcpServer>; sources: Map<string, McpSource> } {
   const servers: Record<string, ClaudeMcpServer> = {}
-  const sources = new Map<string, 'global' | 'project'>()
+  const sources = new Map<string, McpSource>()
   if (global) for (const [key, val] of Object.entries(global)) { servers[key] = val; sources.set(key, 'global') }
   if (project) for (const [key, val] of Object.entries(project)) { servers[key] = val; sources.set(key, 'project') }
+  if (codex) for (const [key, val] of Object.entries(codex)) { servers[key] = val; sources.set(key, 'codex') }
   return { servers, sources }
 }
 
 async function preview(claudePath: string, patchPath: string): Promise<CommandResult> {
   const global = await readClaudeGlobalSettings(claudePath)
   const project = await readProjectMcpSettings()
-  const { servers, sources } = mergeMcpServers(global?.mcpServers, project?.mcpServers)
+  const codex = await readCodexMcpServers()
+  const { servers, sources } = mergeMcpServers(global?.mcpServers, project?.mcpServers, codex)
   const total = Object.keys(servers).length
   if (total === 0) {
     return { kind: 'success', text: `No MCP servers found in ${claudePath} or project .mcp.json` }
@@ -92,7 +98,8 @@ async function preview(claudePath: string, patchPath: string): Promise<CommandRe
 async function apply(claudePath: string, patchPath: string, selection: string[]): Promise<CommandResult> {
   const global = await readClaudeGlobalSettings(claudePath)
   const project = await readProjectMcpSettings()
-  const { servers } = mergeMcpServers(global?.mcpServers, project?.mcpServers)
+  const codex = await readCodexMcpServers()
+  const { servers } = mergeMcpServers(global?.mcpServers, project?.mcpServers, codex)
   if (Object.keys(servers).length === 0) {
     return { kind: 'error', text: `No MCP servers found in ${claudePath} or project .mcp.json` }
   }
