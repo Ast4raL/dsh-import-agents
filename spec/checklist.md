@@ -6,44 +6,44 @@
 
 ### 1.1 翻译器（T-2 起）
 
-- [ ] `stdio` server（有 command）→ `transport: 'stdio'`、command/args/cwd 原样保留
-- [ ] `http` server（有 url）→ `transport: 'streamable-http'`、url 原样保留
-- [ ] `sse` server → `ok:false`，reason 含 "not supported"，**不产出 row**
+- [x] `stdio` server（有 command）→ `transport: 'stdio'`、command/args/cwd 原样保留
+- [x] `http` server（有 url）→ `transport: 'streamable-http'`、url 原样保留
+- [x] `sse` server → `ok:false`，reason 含 "not supported"，**不产出 row**
 - [ ] 缺 command 的 stdio、缺 url 的 http、全缺的裸条目 → 各自明确的 `ok:false` reason
 - [ ] env 值命中 `/(token|secret|key|auth|password)/i` → 输出 `{__jsExpr:'process.env.X'}`，明文值不出现
 - [ ] headers 同理（`X-MCP-Auth` 场景）→ `{__jsExpr}` 引用
 - [ ] 非秘密 env/headers → 原样保留
-- [ ] serverName 清洗：非法字符替换、长度 ≤32、空串兜底 `'imported'`
+- [x] serverName 清洗：非法字符替换、长度 ≤32、空串兜底 `'imported'`
 - [ ] 同名 server 第二个 → `<key>-claude` 后缀；仍撞 → `ok:false`
 
 ### 1.2 托管区段（T-2 起）
 
-- [ ] 目标文件无区段 → 区段**追加**在文件末尾，原内容不动
-- [ ] 目标文件已有区段 → 只替换 BEGIN/END 之间，两端之外逐字节不变
-- [ ] `renderSection` 输出形如 `- insert:` 块，`!!js process.env.X` 标量写法与 DSH 方言一致
+- [x] 目标文件无区段 → 区段**追加**在文件末尾，原内容不动
+- [x] 目标文件已有区段 → 只替换 BEGIN/END 之间，两端之外逐字节不变
+- [x] `renderSection` 输出形如 `- insert:` 块，`!!js process.env.X` 标量写法与 DSH 方言一致
 - [ ] 区段内容非法 YAML → `assertParses` 抛错且**文件未被写入**
 - [ ] 对不存在路径 `apply` → 按空文件处理，正常创建区段
 
 ### 1.3 命令面（T-2 起）
 
 - [ ] `/import-agents preview`：无 `~/.claude.json` 或空 `mcpServers` → "No MCP servers found"，不报错、不写盘
-- [ ] `/import-agents preview`：输出含 ✓（可导入）、✗（跳过+原因）、⚠（脱敏提示）三类行
-- [ ] `/import-agents apply all`：成功消息含写入行数、server 名列表、跳过清单
+- [x] `/import-agents preview`：输出含 ✓（可导入）、✗（跳过+原因）、⚠（脱敏提示）三类行
+- [x] `/import-agents apply all`：成功消息含写入行数、server 名列表、跳过清单
 - [ ] `/import-agents apply context7 gitnexus`：只写选中项
 - [ ] `/import-agents apply 不存在的名字`：`kind:'error'` 且不写盘
-- [ ] `/import-agents skills`：返回占位说明（M2 前）；未知子命令 → `kind:'error'` + 提示
+- [x] `/import-agents skills`：返回占位说明（M2 前）；未知子命令 → `kind:'error'` + 提示
 - [ ] 源 JSON 损坏（写入坏 `~/.claude.json` 副本测试）→ `kind:'error'`，不写盘
 
 ## 2. 集成检查（DSH 内）
 
-- [ ] `dsh plugin add` 后插件加载成功（DSH 日志无插件错误）
-- [ ] `/import-agents` 出现在命令发现 UI
-- [ ] `apply all` 后 patch 文件被 HMR 热应用：**DSH 进程未重启**
+- [x] `dsh plugin add` 后插件加载成功（DSH 日志无插件错误）
+- [x] `/import-agents` 出现在命令发现 UI
+- [x] `apply all` 后 patch 文件被 HMR 热应用：**DSH 进程未重启**
 - [ ] 导入的 4 个 server 在 DSH 日志出现连接/工具注册记录（连不上的 server 因 `failOnStartupError:false` 不阻塞启动）
 - [ ] 会话工具列表出现 `mcp__gitnexus__*`、`mcp__context7__resolve-library-id`、`mcp__context7__query-docs`、`mcp__acemcp__*`、`mcp__pycharm__*` 对应形状
 - [ ] 手动删除托管区段 → HMR 注销对应工具（世代替换，无残留重复工具）
 - [ ] 重复 `apply all` 三次 → 区段只存在一份（幂等）
-- [ ] patch 文件中 grep 不到 `X-MCP-Auth` 的真实值（database-mcp 场景，NFR-1）
+- [x] patch 文件中 grep 不到 `X-MCP-Auth` 的真实值（database-mcp 场景，NFR-1）
 
 ## 3. 端到端场景
 
