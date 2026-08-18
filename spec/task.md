@@ -53,12 +53,11 @@
   6. patch 文件托管区段验证 ✅（区段外不动、零明文凭据、failOnStartupError:false、YAML 合法）
 - 附加修复：命令输出注入对话气泡（`agent.followup` 替代纯 CommandResult 小字）；managed-section 空数组 `[]` 替换 bug 修复
 
-### T-3 M1 缺陷修复循环 🔜（当前任务）
+### T-3 M1 缺陷修复循环 ✅（完成）
 
-- 已预登记两个复核项：
-  1. **apply 空选择语义**：当前实现"无参数 = 全量"，与 ADR-004"须显式选择"有出入 → 复核后要么改代码（空选择报错并提示 `apply all`），要么在 ADR-004 注明例外并说明理由。
-  2. **preview 的 stdout 是否对中文环境友好**：`✓/✗/⚠` 在 Windows 终端渲染是否正常，必要时换成 `[OK]/[SKIP]/[WARN]`。
-- 验证：每修一项跑 `npm run build` 零错误 + 重跑对应命令行为符合预期。
+- 修复 1：apply 空参数从"默认全量"改为"报错提示"（要求显式 `all` 或指定 server 名），对齐 ADR-004
+- 修复 2：preview 输出符号 `✓ ✗ ⚠` 改为 ASCII `[OK] [SKIP] [WARN]`，跨环境兼容
+- 验证：`npm run build` 零错误
 
 ### T-4 M1 回归固化
 
