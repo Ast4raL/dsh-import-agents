@@ -8,6 +8,7 @@ import type { Config } from './index.js'
 import { readClaudeGlobalSettings } from './sources/claude.js'
 import { translateAll } from './translate.js'
 import { applyManagedSection, assertParses, renderSection } from './managed-section.js'
+import { createJunction, defaultClaudeSkillsPath, defaultDshSkillsPath, diffSkills, listSkills } from './skills.js'
 
 function defaultPatchPath(): string {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh')
@@ -17,6 +18,8 @@ function defaultPatchPath(): string {
 export function registerCommands(ctx: Context, config: Config): void {
   const patchPath = config.patchPath || defaultPatchPath()
   const claudePath = config.claudeConfigPath || join(homedir(), '.claude.json')
+  const claudeSkills = defaultClaudeSkillsPath()
+  const dshSkills = defaultDshSkillsPath()
 
   ctx.commands.register({
     name: 'import-agents',
@@ -34,7 +37,7 @@ export function registerCommands(ctx: Context, config: Config): void {
           result = await apply(claudePath, patchPath, rest)
           break
         case 'skills':
-          result = { kind: 'success', text: 'skills import ships in M2 (junction sync between ~/.claude/skills and ~/.dsh/skills).' }
+          result = await skillsSubcommand(claudeSkills, dshSkills, rest)
           break
         default:
           result = { kind: 'error', text: `unknown subcommand "${sub}" — try /import-agents preview` }
@@ -95,4 +98,52 @@ async function apply(claudePath: string, patchPath: string, selection: string[])
   const names = chosen.map((row) => row.config.serverName as string).join(', ')
   const skipped = failures.length > 0 ? `\nSkipped (unsupported): ${failures.map((f) => f.key).join(', ')}` : ''
   return { kind: 'success', text: `Wrote ${chosen.length} row(s) — ${names} — into ${patchPath}. HMR hot-reloads the profile without a restart.${skipped}` }
+}
+
+async function skillsSubcommand(source: string, target: string, rest: string[]): Promise<CommandResult> {
+  const sub = rest[0]
+  if (sub === 'apply') return skillsApply(source, target)
+  return skillsPreview(source, target) // default (empty or 'preview')
+}
+
+async function skillsPreview(source: string, target: string): Promise<CommandResult> {
+  const sourceSkills = await listSkills(source)
+  const targetSkills = await listSkills(target)
+  const diff = diffSkills(sourceSkills, targetSkills)
+  const lines: string[] = [`Source: ${source} (${sourceSkills.length} skill(s))`, `Target: ${target} (${targetSkills.length} skill(s))`, '']
+  if (diff.missing.length === 0 && diff.extra.length === 0) {
+    lines.push('Skills are in sync — nothing to do.')
+  } else {
+    for (const name of diff.missing) lines.push(`[MISS] ${name}  (will create junction)`)
+    for (const name of diff.extra) lines.push(`[EXTRA] ${name}  (only in target, not in source)`)
+    lines.push('', `Apply with: /import-agents skills apply — creates ${diff.missing.length} junction(s).`)
+  }
+  return { kind: 'success', text: lines.join('\n') }
+}
+
+async function skillsApply(source: string, target: string): Promise<CommandResult> {
+  const sourceSkills = await listSkills(source)
+  const targetSkills = await listSkills(target)
+  const diff = diffSkills(sourceSkills, targetSkills)
+  if (diff.missing.length === 0) {
+    return { kind: 'success', text: 'Skills are already in sync — nothing to do.' }
+  }
+  const created: string[] = []
+  const failed: Array<{ name: string; reason: string }> = []
+  for (const name of diff.missing) {
+    try {
+      await createJunction(join(source, name), join(target, name))
+      created.push(name)
+    } catch (error) {
+      failed.push({ name, reason: (error as Error).message })
+    }
+  }
+  const lines: string[] = [`Created ${created.length} junction(s): ${created.join(', ')}`]
+  if (failed.length > 0) {
+    lines.push(`Failed: ${failed.map((f) => `${f.name} (${f.reason})`).join(', ')}`)
+  }
+  if (diff.extra.length > 0) {
+    lines.push(`Skipped (extra in target, not in source): ${diff.extra.join(', ')}`)
+  }
+  return { kind: 'success', text: lines.join('\n') }
 }
