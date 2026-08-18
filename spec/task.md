@@ -34,15 +34,15 @@
 - 验证：`npm install && npm run build` 零错误；`lib/` 产出 8 个文件（4×`.js`+4×`.d.ts`）+ `sources/claude.*`。
 - 备注：编译期由用户修复三处——源文件 BOM 剔除（commands.ts、managed-section.ts）、`yaml` 旧 `Type` API → 新 `ScalarTag`/`Schema` API、`config` 索引类型断言。
 
-### T-1 提交当前工作状态
+### T-1 提交当前工作状态 ✅（完成）
 
 - 步骤：
   1. `git add package-lock.json .gitignore src/commands.ts src/managed-section.ts`
-  2. `git commit`（信息：`build: compile fixes (BOM, yaml v2 ScalarTag API) + lockfile`）
-  3. `git add spec/ AGENTS.md docs/` → 提交 spec 工作文档
-- 验证：`git status` 干净；`git log` 出现对应提交。
+  2. `git commit`（信息：`build: compile fixes (BOM, yaml v2 ScalarTag API) + lockfile`）→ 提交 `5a59002`
+  3. `git add spec/ AGENTS.md docs/` → 提交 spec 工作文档 → 提交 `5d18f74`
+- 验证：`git status` 干净（6 个提交）；`npm run build` 零错误。
 
-### T-2 M1 集成验证（阻塞解除项：用户在有网的终端执行）
+### T-2 M1 集成验证 🔜（当前任务）
 
 - 步骤：
   1. `dsh plugin --profile web add D:\MyCode\personal\side_projects\dsh-import-agents`（或先 `npm pack` 后 add tarball）
