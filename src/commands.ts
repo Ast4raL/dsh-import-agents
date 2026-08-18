@@ -8,7 +8,8 @@ import type { Config } from './index.js'
 import { readClaudeGlobalSettings } from './sources/claude.js'
 import { translateAll } from './translate.js'
 import { applyManagedSection, assertParses, renderSection } from './managed-section.js'
-import { createJunction, defaultClaudeSkillsPath, defaultDshSkillsPath, diffSkills, listSkills } from './skills.js'
+import { countJunctions, createJunction, copySkill, defaultClaudeSkillsPath, defaultDshSkillsPath, diffSkills, importSkill, listSkills, skillsTargetPath } from './skills.js'
+import type { SkillMethod, SkillScope } from './skills.js'
 
 function defaultPatchPath(): string {
   const home = process.env.DSH_HOME || join(homedir(), '.dsh')
@@ -24,7 +25,7 @@ export function registerCommands(ctx: Context, config: Config): void {
   ctx.commands.register({
     name: 'import-agents',
     description: 'Preview or import MCP servers and skills from other agent CLIs into this DSH profile.',
-    input: { hint: 'preview | apply all | apply <name…> | skills' },
+    input: { hint: 'preview | apply all | apply <name…> | skills [--scope project] [--method copy] [--skip <name>…]' },
     handler: async (invocation) => {
       const [sub, ...rest] = invocation.rawInput.trim().split(/\s+/).filter(Boolean)
       let result: CommandResult
@@ -100,45 +101,99 @@ async function apply(claudePath: string, patchPath: string, selection: string[])
   return { kind: 'success', text: `Wrote ${chosen.length} row(s) — ${names} — into ${patchPath}. HMR hot-reloads the profile without a restart.${skipped}` }
 }
 
-async function skillsSubcommand(source: string, target: string, rest: string[]): Promise<CommandResult> {
-  const sub = rest[0]
-  if (sub === 'apply') return skillsApply(source, target)
-  return skillsPreview(source, target) // default (empty or 'preview')
+// ── skills subcommand ────────────────────────────────────────────────
+
+interface SkillsFlags {
+  scope: SkillScope
+  method: SkillMethod
+  skip: string[]
+  only: string[]
 }
 
-async function skillsPreview(source: string, target: string): Promise<CommandResult> {
+function parseSkillsFlags(rest: string[]): SkillsFlags {
+  const flags: SkillsFlags = { scope: 'global', method: 'junction', skip: [], only: [] }
+  let i = 0
+  while (i < rest.length) {
+    const cur = rest[i]
+    if (cur === '--scope' && rest[i + 1] === 'project') { flags.scope = 'project'; i += 2 }
+    else if (cur === '--method' && rest[i + 1] === 'copy') { flags.method = 'copy'; i += 2 }
+    else if (cur === '--skip') { i++; while (i < rest.length && !rest[i].startsWith('--')) flags.skip.push(rest[i++]) }
+    else if (cur === '--only') { i++; while (i < rest.length && !rest[i].startsWith('--')) flags.only.push(rest[i++]) }
+    else { i++ }
+  }
+  return flags
+}
+
+function methodLabel(m: SkillMethod): string {
+  return m === 'junction' ? 'junction (link)' : 'copy (independent)'
+}
+
+async function skillsSubcommand(source: string, target: string, rest: string[]): Promise<CommandResult> {
+  const sub = rest[0]
+  if (sub === 'apply') return skillsApply(source, rest.slice(1))
+  return skillsPreview(source, target, rest) // default (empty or 'preview')
+}
+
+async function skillsPreview(source: string, target: string, rest: string[]): Promise<CommandResult> {
+  const flags = parseSkillsFlags(rest)
+  const actualTarget = skillsTargetPath(flags.scope)
   const sourceSkills = await listSkills(source)
-  const targetSkills = await listSkills(target)
+  const targetSkills = await listSkills(actualTarget)
   const diff = diffSkills(sourceSkills, targetSkills)
-  const lines: string[] = [`Source: ${source} (${sourceSkills.length} skill(s))`, `Target: ${target} (${targetSkills.length} skill(s))`, '']
+  const junctionCount = await countJunctions(actualTarget, targetSkills)
+  const copyCount = targetSkills.length - junctionCount
+
+  const lines: string[] = [
+    `Source: ${source} (${sourceSkills.length} skill(s))`,
+    `Target: ${actualTarget} (${targetSkills.length} skill(s) — ${junctionCount} junctions, ${copyCount} copies)`,
+    `Scope: ${flags.scope}  |  Method: ${methodLabel(flags.method)}`,
+    '',
+  ]
   if (diff.missing.length === 0 && diff.extra.length === 0) {
     lines.push('Skills are in sync — nothing to do.')
   } else {
-    for (const name of diff.missing) lines.push(`[MISS] ${name}  (will create junction)`)
+    for (const name of diff.missing) lines.push(`[MISS] ${name}`)
     for (const name of diff.extra) lines.push(`[EXTRA] ${name}  (only in target, not in source)`)
-    lines.push('', `Apply with: /import-agents skills apply — creates ${diff.missing.length} junction(s).`)
+    lines.push('', `Apply with: /import-agents skills apply --scope ${flags.scope} --method ${flags.method}${diff.missing.length > 0 ? ` --only ${diff.missing.join(' ')}` : ''}`)
+    lines.push('', 'Reply with your choices:')
+    lines.push('  scope:  global | project')
+    lines.push('  method: junction | copy')
+    lines.push('  skip:   <name> <name> ...')
+    lines.push('Example: "global, junction, skip context7-mcp"')
   }
   return { kind: 'success', text: lines.join('\n') }
 }
 
-async function skillsApply(source: string, target: string): Promise<CommandResult> {
+async function skillsApply(source: string, rest: string[]): Promise<CommandResult> {
+  const flags = parseSkillsFlags(rest)
+  const actualTarget = skillsTargetPath(flags.scope)
   const sourceSkills = await listSkills(source)
-  const targetSkills = await listSkills(target)
+  const targetSkills = await listSkills(actualTarget)
   const diff = diffSkills(sourceSkills, targetSkills)
-  if (diff.missing.length === 0) {
-    return { kind: 'success', text: 'Skills are already in sync — nothing to do.' }
+
+  // Determine which missing skills to import
+  let candidates = diff.missing
+  if (flags.only.length > 0) {
+    candidates = candidates.filter((n) => flags.only.includes(n))
   }
+  candidates = candidates.filter((n) => !flags.skip.includes(n))
+
+  if (candidates.length === 0) {
+    return { kind: 'success', text: 'No skills to import — all candidates were excluded by --skip or --only.' }
+  }
+
   const created: string[] = []
   const failed: Array<{ name: string; reason: string }> = []
-  for (const name of diff.missing) {
+  for (const name of candidates) {
     try {
-      await createJunction(join(source, name), join(target, name))
+      await importSkill(name, source, actualTarget, flags.method)
       created.push(name)
     } catch (error) {
       failed.push({ name, reason: (error as Error).message })
     }
   }
-  const lines: string[] = [`Created ${created.length} junction(s): ${created.join(', ')}`]
+
+  const lines: string[] = [`Created ${created.length} skill(s) via ${methodLabel(flags.method)} into ${actualTarget}: ${created.join(', ')}`]
   if (failed.length > 0) {
     lines.push(`Failed: ${failed.map((f) => `${f.name} (${f.reason})`).join(', ')}`)
   }
