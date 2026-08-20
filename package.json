@@ -1,5 +1,5 @@
 {
-  "name": "dsh-import-agents",
+  "name": "dsh-import-from-agents",
   "version": "0.1.0-rc.1",
   "description": "Import MCP servers and skills from other agent CLIs (Claude Code first) into a DeepSeek Harness profile.",
   "type": "module",

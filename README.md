@@ -83,7 +83,7 @@ Creates junctions (or copies) for missing skills into the target directory. Flag
 ## Install
 
 ```sh
-dsh plugin --profile web add dsh-import-agents
+dsh plugin --profile web add dsh-import-from-agents
 ```
 
 The bundle manifest auto-registers the plugin — no manual patch editing needed.

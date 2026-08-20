@@ -1,7 +1,7 @@
-﻿import type { Context } from '@deepseek-ai/cordis'
+import type { Context } from '@deepseek-ai/cordis'
 import { registerCommands } from './commands.js'
 
-export const name = 'dsh-import-agents'
+export const name = 'dsh-import-from-agents'
 
 export const inject = ['commands'] as const
 
