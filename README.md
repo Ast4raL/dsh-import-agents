@@ -14,21 +14,15 @@ Import MCP servers and skills configured in other agent CLIs (starting with Clau
 - Does not import SSE MCP servers (dsh-mcp-client speaks stdio and streamable-http only).
 - Does not copy credential values into config files — secret-looking env values and headers become `process.env.*` references.
 - Does not scan your whole disk — it reads the documented per-agent config paths only.
-- Project-level `.mcp.json` servers are written to the same global profile patch (DSH does not yet have a per-project patch concept).
+- Project-level `.mcp.json` servers are written to the global profile patch (DSH has project-level skill directories via `<project>/.dsh/skills`, but cordis patch files are profile-level only).
 
 ## Install
 
 ```sh
-dsh plugin --profile web add <this repo or tarball>
+dsh plugin --profile web add dsh-import-agents
 ```
 
-then add one row to `~/.dsh/profiles/web/cordis.patch.yml`:
-
-```yaml
-- insert:
-    - id: import-agents
-      name: dsh-import-agents
-```
+No manual patch editing needed — the bundle manifest auto-registers the plugin.
 
 ## Development
 

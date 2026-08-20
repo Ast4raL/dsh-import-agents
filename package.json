@@ -34,5 +34,10 @@
     "typescript": "^5.7.2"
   },
   "keywords": ["dsh", "dsh-plugin", "deepseek-harness", "mcp", "skills", "import", "claude-code"],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
   "license": "MIT"
 }
